@@ -1,0 +1,16 @@
+{
+  "gravitationalConstant": 1.0,
+  "coulombConstant": 1.0,
+  "speedOfLight": 100.0,
+  "gravitySoftening": 0.01,
+  "coulombSoftening": 0.01,
+  "ljEpsilon": 1.0,
+  "ljSigma": 1.0,
+  "ljCutoffRadius": 2.5,
+  "ljMinClampRadius": 0.5,
+  "spatialCellSize": 2.5,
+  "enableGravity": true,
+  "enableElectromagnetism": true,
+  "enableLennardJones": true,
+  "enableSpeedLimit": true
+}

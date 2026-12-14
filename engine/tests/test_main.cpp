@@ -1,0 +1,38 @@
+#include "TestHarness.hpp"
+#include "core/CoreTests.hpp"
+#include "physics/PhysicsTests.hpp"
+#include <cstdlib>
+#include <iostream>
+
+int main() {
+    using namespace demiurge::test;
+
+    std::cout << "=== Demiurge Engine | Strict Verification Suite ===\n";
+
+    // --- Layer 0: Core Spacetime & Determinism ---
+    runSuite("0.1 Space & Vec3", runVec3Tests);
+    runSuite("0.2 Deterministic Clock", runClockTests);
+    runSuite("0.3 DeterministicRNG", runDeterministicRngTests);
+    runSuite("0.4 UniverseState & Serializer", runStateSerializerTests);
+    runSuite("0.5 SimulationEngine", runSimulationEngineTests);
+
+    // --- Layer 1: Physics, Particles & Force Laws ---
+    runSuite("1.1 PhysicsConstants & Pool", runParticlePoolTests);
+    runSuite("1.2 Integrator & Diagnostics", runIntegratorTests);
+    runSuite("1.3a Fundamental Force Laws", runForceLawsTests);
+    runSuite("1.3b Hybrid FieldGrid & IField", runFieldGridTests);
+    runSuite("1.4 SpatialHashGrid O(N)", runSpatialHashGridTests);
+    runSuite("1.5 World, Serializer v2 & Sys", runPhysicsWorldTests);
+    runSuite("1.6 Phase 1 Exit Gate", runPhase1ExitGateTests);
+
+    std::cout << "---------------------------------------------------\n";
+    if (gFailedChecks > 0U) {
+        std::cerr << "[Demiurge | Layers 0–1] FAILED: "
+                  << gFailedChecks << " / " << gTotalChecks << " checks failed!\n";
+        return EXIT_FAILURE;
+    }
+
+    std::cout << "[Demiurge | Layers 0–1] ALL STRICT TESTS PASSED ("
+              << gTotalChecks << " checks, 0 failures).\n";
+    return EXIT_SUCCESS;
+}

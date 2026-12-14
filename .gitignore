@@ -1,0 +1,34 @@
+# Build directories & CMake artifacts
+build/
+cmake-build-*/
+out/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.exe
+
+# Compiled standalone test binaries
+engine/demiurge_test
+demiurge
+demiurge_tests
+
+# Binary universe snapshots & temporary atomic save files (keep folder via .gitkeep)
+snapshots/*
+!snapshots/.gitkeep
+*.dmrg
+*.dmrg2
+*.dmgsnap
+*.tmp
+
+# IDE & Editor metadata (CLion / VS Code / Vim)
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS artifacts
+.DS_Store
+Thumbs.db
