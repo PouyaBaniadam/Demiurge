@@ -19,6 +19,7 @@ snapshots/*
 !snapshots/.gitkeep
 *.dmrg
 *.dmrg2
+*.dmrg3
 *.dmgsnap
 *.tmp
 

@@ -1,0 +1,19 @@
+{
+  "boltzmannConstant": 1.0,
+  "thermalDiffusivity": 0.25,
+  "thermalHeatCapacity": 10.0,
+  "thermalCouplingRate": 0.5,
+  "ambientTemperature": 0.5,
+  "maxFormationEnergyRatio": 2.0,
+  "reactionSpatialCellSize": 2.5,
+  "wallStiffness": 100.0,
+  "coordinationRadius": 1.45,
+  "entropyTemperatureFloor": 1e-6,
+  "maxDiffusionSubsteps": 64,
+  "maxBondsPerTick": 4096,
+  "enableChemistry": true,
+  "enableThermodynamics": true,
+  "enableExothermicHeat": true,
+  "enableTwoWayThermalCoupling": true,
+  "allowStaticBonding": false
+}

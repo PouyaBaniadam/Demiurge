@@ -1,4 +1,5 @@
 #include "TestHarness.hpp"
+#include "chemistry/ChemistryTests.hpp"
 #include "core/CoreTests.hpp"
 #include "physics/PhysicsTests.hpp"
 #include <cstdlib>
@@ -25,14 +26,22 @@ int main() {
     runSuite("1.5 World, Serializer v2 & Sys", runPhysicsWorldTests);
     runSuite("1.6 Phase 1 Exit Gate", runPhase1ExitGateTests);
 
+    // --- Layer 2: Thermodynamics & Emergent Chemistry ---
+    runSuite("2.1 Chemistry Config & Species", runChemistryConfigTests);
+    runSuite("2.2 BondGraph, Morse & Kinetics", runBondSystemTests);
+    runSuite("2.3 ThermalField & EnergySources", runThermodynamicsTests);
+    runSuite("2.4 Thermodynamics Diagnostics", runThermoDiagnosticsTests);
+    runSuite("2.5 ChemWorld, DMGCHEM v3 & Sys", runChemistryWorldTests);
+    runSuite("2.6 Phase 2 Exit Gate", runPhase2ExitGateTests);
+
     std::cout << "---------------------------------------------------\n";
     if (gFailedChecks > 0U) {
-        std::cerr << "[Demiurge | Layers 0–1] FAILED: "
+        std::cerr << "[Demiurge | Layers 0–2] FAILED: "
                   << gFailedChecks << " / " << gTotalChecks << " checks failed!\n";
         return EXIT_FAILURE;
     }
 
-    std::cout << "[Demiurge | Layers 0–1] ALL STRICT TESTS PASSED ("
+    std::cout << "[Demiurge | Layers 0–2] ALL STRICT TESTS PASSED ("
               << gTotalChecks << " checks, 0 failures).\n";
     return EXIT_SUCCESS;
 }

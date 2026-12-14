@@ -1,7 +1,9 @@
+#include "demiurge/chemistry/BondSystem.hpp"
+#include "demiurge/chemistry/ChemistryConstants.hpp"
+#include "demiurge/chemistry/ChemistrySystem.hpp"
+#include "demiurge/chemistry/ChemistryWorld.hpp"
+#include "demiurge/chemistry/ThermodynamicsDiagnostics.hpp"
 #include "demiurge/physics/PhysicsConstants.hpp"
-#include "demiurge/physics/PhysicsDiagnostics.hpp"
-#include "demiurge/physics/PhysicsSystem.hpp"
-#include "demiurge/physics/PhysicsWorld.hpp"
 #include <cstdlib>
 #include <filesystem>
 #include <iomanip>
@@ -10,85 +12,131 @@
 int main() {
     using namespace demiurge;
 
-    // Load tunable Layer 1 constants from external config when launched from repo root.
-    PhysicsConstants constants{};
-    const std::filesystem::path configPath = "config/universe_constants.json";
-    const bool loadedExternalConfig =
-        std::filesystem::exists(configPath) &&
-        (PhysicsConstants::loadFromFile(configPath, constants) == ConfigLoadStatus::Ok);
+    PhysicsConstants physConst{};
+    const std::filesystem::path physCfgPath = "config/universe_constants.json";
+    const bool loadedPhysCfg =
+        std::filesystem::exists(physCfgPath) &&
+        (PhysicsConstants::loadFromFile(physCfgPath, physConst) == ConfigLoadStatus::Ok);
 
-    constexpr Real kFixedDt = 0.002;
-    constexpr Tick kBootTicks = 5000U; // 10.0 simulation seconds at 500 Hz
+    ChemistryConstants chemConst{};
+    const std::filesystem::path chemCfgPath = "config/chemistry_constants.json";
+    const bool loadedChemCfg =
+        std::filesystem::exists(chemCfgPath) &&
+        (ChemistryConstants::loadFromFile(chemCfgPath, chemConst) == ConfigLoadStatus::Ok);
 
-    PhysicsWorld world = PhysicsWorld::create(kDefaultRngSeed, constants, kFixedDt, 0U);
+    // Disable long-range gravity/EM in this miniature prebiotic reactor demo so covalent & thermal effects shine.
+    physConst.setGravityEnabled(false);
+    physConst.setElectromagnetismEnabled(false);
+    physConst.setLennardJonesEnabled(true);
+    physConst.setSpeedLimitEnabled(true);
 
-    // Spawn a deterministic, zero-net-momentum 6-body interacting cluster outside the LJ core.
-    const Vec3 positions[6] = {
-        {-1.8,  0.0,  0.0}, {+1.8,  0.0,  0.0},
-        { 0.0, -1.8,  0.0}, { 0.0, +1.8,  0.0},
-        { 0.0,  0.0, -1.8}, { 0.0,  0.0, +1.8}
+    constexpr Real kFixedDt = 0.005;
+    constexpr Tick kDemoTicks = 1000U; // 5.0 simulation seconds
+
+    ChemistryWorld world = ChemistryWorld::create(
+        kDefaultRngSeed, physConst, chemConst, SpeciesTable::createPrebioticDefaults(), kFixedDt, 0U);
+
+    // Configure C1-smooth soft confining reactor box and 3D continuum thermal field.
+    world.boundary.minBounds = {-3.5, -3.5, -3.5};
+    world.boundary.maxBounds = {+3.5, +3.5, +3.5};
+    world.boundary.wallStiffness = chemConst.wallStiffness;
+    world.boundary.setEnabled(true);
+
+    if (!world.thermalField.initialize(5U, 5U, 5U, 2.0, Vec3{-4.0, -4.0, -4.0},
+                                       0.8, chemConst.thermalHeatCapacity,
+                                       ThermalBoundaryMode::NeumannInsulated,
+                                       chemConst.ambientTemperature)) {
+        std::cerr << "[Demiurge] Failed to initialize Layer 2 ThermalField.\n";
+        return EXIT_FAILURE;
+    }
+
+    // Add a gentle central "Sun / Hydrothermal Vent" heat emitter.
+    if (world.addEnergySource(EnergySource::makePointEmitter(1U, {0.0, 0.0, 0.0}, 2.5, 4.0)) ==
+        kInvalidEntityID) {
+        std::cerr << "[Demiurge] Failed to add EnergySource.\n";
+        return EXIT_FAILURE;
+    }
+
+    // Spawn a deterministic prebiotic mixture (C, O, N, H, Inert) inside the reactor.
+    const std::uint32_t speciesPalette[16] = {
+        StandardSpecies::kCarbon,   StandardSpecies::kCarbon,
+        StandardSpecies::kOxygen,   StandardSpecies::kOxygen,
+        StandardSpecies::kNitrogen, StandardSpecies::kInert,
+        StandardSpecies::kHydrogen, StandardSpecies::kHydrogen,
+        StandardSpecies::kHydrogen, StandardSpecies::kHydrogen,
+        StandardSpecies::kHydrogen, StandardSpecies::kHydrogen,
+        StandardSpecies::kHydrogen, StandardSpecies::kHydrogen,
+        StandardSpecies::kHydrogen, StandardSpecies::kHydrogen
     };
-    const Vec3 velocities[6] = {
-        { 0.0, +0.45, +0.10}, { 0.0, -0.45, -0.10},
-        {-0.35,  0.0, +0.25}, {+0.35,  0.0, -0.25},
-        {+0.15, -0.30,  0.0}, {-0.15, +0.30,  0.0}
-    };
-    const Real charges[6] = {+0.5, -0.5, +0.25, -0.25, +0.4, -0.4};
 
-    for (std::size_t i = 0U; i < 6U; ++i) {
-        const EntityID id = world.spawnParticle({
-            .position = positions[i],
-            .velocity = velocities[i],
-            .mass = 1.0 + (0.25 * static_cast<Real>(i % 3U)),
-            .charge = charges[i],
-            .spin = (i % 2U == 0U) ? 0.5 : -0.5,
-            .speciesId = static_cast<std::uint32_t>(i % 3U)
-        });
-        if (id == kInvalidEntityID) {
-            std::cerr << "[Demiurge] Failed to spawn initial particle " << i << ".\n";
+    for (std::size_t i = 0U; i < 16U; ++i) {
+        const std::uint32_t sp = speciesPalette[i];
+        const SpeciesDefinition* def = world.species.getSpecies(sp);
+        const Vec3 pos{
+            world.physics.core.rng.nextReal(-2.2, 2.2),
+            world.physics.core.rng.nextReal(-2.2, 2.2),
+            world.physics.core.rng.nextReal(-2.2, 2.2)
+        };
+        const Vec3 vel = world.physics.core.rng.nextUnitVec3() * 1.1;
+        if (world.spawnAtom({
+                .position = pos,
+                .velocity = vel,
+                .mass = (def != nullptr) ? def->referenceMass : 1.0,
+                .speciesId = sp
+            }) == kInvalidEntityID) {
+            std::cerr << "[Demiurge] Failed to spawn prebiotic atom " << i << ".\n";
             return EXIT_FAILURE;
         }
     }
 
-    PhysicsSystem system;
-    if (system.primeAccelerations(world) != PhysicsStatus::Ok) {
+    ChemistrySystem system;
+    system.reserveWorkspaces(world.physics.particles.size(), world.thermalField.temperatureGrid.totalNodes());
+    if (system.primeAccelerations(world) != ChemistryStatus::Ok) {
         std::cerr << "[Demiurge] Fatal error during initial force priming.\n";
         return EXIT_FAILURE;
     }
 
-    const Real initialEnergy = system.computeTotalEnergy(world);
+    const Real initialTotalE = system.computeTotalEnergy(world);
 
-    if (system.stepTicks(world, kBootTicks) != PhysicsStatus::Ok) {
-        std::cerr << "[Demiurge] Fatal error during headless physics simulation.\n";
+    if (system.stepTicks(world, kDemoTicks) != ChemistryStatus::Ok) {
+        std::cerr << "[Demiurge] Fatal error during headless Layers 0–2 simulation.\n";
         return EXIT_FAILURE;
     }
 
-    const AuditResult audit =
-        PhysicsDiagnostics::auditFiniteAndSpeedLimit(world.particles, world.constants);
-    if (!audit.passed) {
-        std::cerr << "[Demiurge] Post-run numerical safety audit failed.\n";
-        return EXIT_FAILURE;
-    }
+    const UniverseEnergyBreakdown finalBreakdown = system.computeEnergyBreakdown(world);
+    const FirstLawAudit firstLaw = ThermodynamicsDiagnostics::auditFirstLaw(
+        initialTotalE,
+        finalBreakdown.totalEnergy(),
+        world.telemetry.cumulativeEnergyInjected,
+        world.telemetry.cumulativeEnergyExtracted,
+        world.telemetry.cumulativeBoundaryHeatFlux,
+        world.telemetry.cumulativeUncoupledBathEnergy,
+        world.telemetry.cumulativeUnboundedReactionHeat);
 
-    const Real finalEnergy = system.computeTotalEnergy(world);
-    const Real relDrift = PhysicsDiagnostics::relativeEnergyDrift(finalEnergy, initialEnergy);
-    const PhysicsMetrics metrics = PhysicsDiagnostics::computeMetrics(world.particles);
-    const std::uint64_t worldHash = PhysicsSystem::computeWorldHash(world);
+    const MoleculeInventory molecules = BondSystem::analyzeMolecules(world.physics.particles, world.bonds);
+    const Real tKin = ThermodynamicsDiagnostics::computeKineticTemperature(
+        world.physics.particles, world.chemConstants.boltzmannConstant);
+    const std::uint64_t worldHash = ChemistrySystem::computeWorldHash(world);
 
-    std::cout << "[Demiurge Engine | Layers 0–1 Ready]\n"
-              << "  Config      : " << (loadedExternalConfig ? "config/universe_constants.json" : "built-in defaults") << "\n"
-              << "  Seed        : 0x" << std::hex << std::uppercase << world.core.initialSeed << std::dec << "\n"
-              << "  Branch ID   : " << world.core.branchId << "\n"
-              << "  Particles   : " << world.particles.size() << "\n"
-              << "  Current Tick: " << world.core.clock.currentTick()
-              << " (" << std::fixed << std::setprecision(2) << world.core.clock.elapsedTime() << "s)\n"
-              << "  Energy (E0) : " << std::setprecision(6) << initialEnergy << "\n"
-              << "  Energy (Ef) : " << finalEnergy << " (rel drift: "
-              << std::scientific << std::setprecision(3) << relDrift << ")\n"
-              << "  Temp (Tkin) : " << std::fixed << std::setprecision(6) << metrics.kineticTemperature << "\n"
+    std::cout << "[Demiurge Engine | Layers 0–2 Ready]\n"
+              << "  Physics Cfg : " << (loadedPhysCfg ? "config/universe_constants.json" : "built-in defaults") << "\n"
+              << "  Chem Cfg    : " << (loadedChemCfg ? "config/chemistry_constants.json" : "built-in defaults") << "\n"
+              << "  Seed        : 0x" << std::hex << std::uppercase << world.physics.core.initialSeed << std::dec << "\n"
+              << "  Current Tick: " << world.physics.core.clock.currentTick()
+              << " (" << std::fixed << std::setprecision(2) << world.physics.core.clock.elapsedTime() << "s)\n"
+              << "  Atoms/Bonds : " << molecules.totalAtoms << " atoms, " << molecules.totalBonds
+              << " active bonds (" << molecules.moleculeCount << " molecules, max size "
+              << molecules.maxMoleculeSize << ")\n"
+              << "  Reactions   : +" << world.telemetry.bondsFormedTotal << " formed / -"
+              << world.telemetry.bondsBrokenTotal << " broken\n"
+              << "  Temp (K/Fld): " << std::setprecision(4) << tKin << " / "
+              << world.thermalField.meanTemperature() << "\n"
+              << "  Energy (E0) : " << std::setprecision(6) << initialTotalE << "\n"
+              << "  Energy (Ef) : " << finalBreakdown.totalEnergy()
+              << " (1st-law rel residual: " << std::scientific << std::setprecision(3)
+              << firstLaw.relativeResidual << ")\n"
               << "  World Hash  : 0x" << std::hex << std::uppercase
               << std::setw(16) << std::setfill('0') << worldHash << std::dec << "\n";
 
     return EXIT_SUCCESS;
 }
-

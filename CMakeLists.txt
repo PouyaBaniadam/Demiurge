@@ -57,6 +57,12 @@ add_executable(demiurge_tests
         engine/tests/physics/TestSpatialHashGrid.cpp
         engine/tests/physics/TestPhysicsWorld.cpp
         engine/tests/physics/TestPhase1ExitGate.cpp
+        engine/tests/chemistry/TestChemistryConfig.cpp
+        engine/tests/chemistry/TestBondSystem.cpp
+        engine/tests/chemistry/TestThermodynamics.cpp
+        engine/tests/chemistry/TestThermoDiagnostics.cpp
+        engine/tests/chemistry/TestChemistryWorld.cpp
+        engine/tests/chemistry/TestPhase2ExitGate.cpp
 )
 target_include_directories(demiurge_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/engine/tests
