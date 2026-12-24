@@ -63,6 +63,12 @@ add_executable(demiurge_tests
         engine/tests/chemistry/TestThermoDiagnostics.cpp
         engine/tests/chemistry/TestChemistryWorld.cpp
         engine/tests/chemistry/TestPhase2ExitGate.cpp
+        engine/tests/biology/TestBiologyConfig.cpp
+        engine/tests/biology/TestGeneExpression.cpp
+        engine/tests/biology/TestMutationEngine.cpp
+        engine/tests/biology/TestMetabolism.cpp
+        engine/tests/biology/TestBiologyWorld.cpp
+        engine/tests/biology/TestPhase3ExitGate.cpp
 )
 target_include_directories(demiurge_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/engine/tests

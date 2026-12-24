@@ -1,4 +1,5 @@
 #include "TestHarness.hpp"
+#include "biology/BiologyTests.hpp"
 #include "chemistry/ChemistryTests.hpp"
 #include "core/CoreTests.hpp"
 #include "physics/PhysicsTests.hpp"
@@ -34,14 +35,22 @@ int main() {
     runSuite("2.5 ChemWorld, DMGCHEM v3 & Sys", runChemistryWorldTests);
     runSuite("2.6 Phase 2 Exit Gate", runPhase2ExitGateTests);
 
+    // --- Layer 3: Abiogenesis, Real Genetics & Evolution ---
+    runSuite("3.1 Bio Constants & GeneticCode", runBiologyConfigTests);
+    runSuite("3.2 Diploid Genome & Expression", runGeneExpressionTests);
+    runSuite("3.3 Mutation, Repair & Meiosis", runMutationEngineTests);
+    runSuite("3.4 Nutrient, Cells & Metabolism", runMetabolismTests);
+    runSuite("3.5 BioWorld, DMGBIO v4 & Sys", runBiologyWorldTests);
+    runSuite("3.6 Phase 3 Exit Gate", runPhase3ExitGateTests);
+
     std::cout << "---------------------------------------------------\n";
     if (gFailedChecks > 0U) {
-        std::cerr << "[Demiurge | Layers 0–2] FAILED: "
+        std::cerr << "[Demiurge | Layers 0–3] FAILED: "
                   << gFailedChecks << " / " << gTotalChecks << " checks failed!\n";
         return EXIT_FAILURE;
     }
 
-    std::cout << "[Demiurge | Layers 0–2] ALL STRICT TESTS PASSED ("
+    std::cout << "[Demiurge | Layers 0–3] ALL STRICT TESTS PASSED ("
               << gTotalChecks << " checks, 0 failures).\n";
     return EXIT_SUCCESS;
 }
